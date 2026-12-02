@@ -1,22 +1,26 @@
-# NGram
-
-Language modeling on WikiText-2 using unigram, smoothed n-gram, and feedforward neural n-gram models.
+# Wikitext N-gram Language Modelling
 
 ## Overview
 
-- `data.py` — loads the WikiText-2 arrow files and builds the vocabulary (`<unk>`, `<eos>`, `<pad>`).
-- `unigram.py` — basic unigram baseline.
-- `ngram.py` — count-based n-gram model with add-$\alpha$ smoothing.
-- `neural_ngram.py` — PyTorch feedforward neural n-gram model with weight tying.
-- `utils.py` — validity checks, text generation, and truncated distribution export.
-- `main.py` — CLI entry point to run each model.
-- `eval_data/` — downloaded evaluation prefix/vocab files.
-- `outputs/` — saved `.npy` prediction files.
+This project implements word-level language models on WikiText-2, moving from a simple unigram baseline to a smoothed count-based n-gram model and a PyTorch feedforward neural n-gram model. Each model predicts the next word given prior context, evaluates validation perplexity, generates sample text, and exports truncated next-word probability distributions for evaluation.
 
 ## Dataset
 
-WikiText-2 stored locally under `wikitext/wikitext-2-v1/` (`wikitext-train.arrow`, `wikitext-validation.arrow`, `wikitext-test.arrow`).
-Tokens are whitespace-split and flattened into a single stream per split. The vocabulary is built from the training split only.
+The dataset is **WikiText-2** (`wikitext-2-v1`), a collection of pre-tokenized English Wikipedia articles where rare words are replaced with `<unk>`. It is stored locally under `wikitext/wikitext-2-v1/` as HuggingFace `.arrow` files with a single `text` string column:
+
+| Split      | File                        | Rows   |
+| ---------- | --------------------------- | ------ |
+| Train      | `wikitext-train.arrow`      | 36,718 |
+| Validation | `wikitext-validation.arrow` | 3,760  |
+| Test       | `wikitext-test.arrow`       | 4,358  |
+
+Each non-empty row is a Wikipedia heading or paragraph already split by spaces (empty rows are skipped). For example, the start of the validation split looks like:
+
+```text
+['=', 'Homarus', 'gammarus', '=', 'Homarus', 'gammarus', ',', 'known', 'as', 'the', 'European', 'lobster', ...]
+```
+
+All non-empty rows in a split are whitespace-tokenized and flattened into one token list. The vocabulary (`33,279` tokens, including `<unk>`, `<eos>`, and `<pad>`) is built from the training split only.
 
 ## Models & Formulas
 
@@ -45,7 +49,9 @@ Trained for 10 epochs with Adam (`lr=1e-3`, cosine annealing down to `1e-4`, `ba
 
 ### Perplexity
 
-$$\text{PPL} = 2^{-\frac{1}{M}\sum_{i=1}^{M} \log_2 P(w_i \mid w_{<i})}$$
+```math
+\text{PPL} = 2^{-\frac{1}{M}\sum_{i=1}^{M} \log_2 P(w_i \mid w_{< i})}
+```
 
 ## How to Run
 
@@ -65,12 +71,12 @@ python3 main.py --model neural --n 3
 
 ## Results
 
-| Model | Validation Perplexity | Target |
-| --- | --- | --- |
-| Unigram | - | - |
-| Bigram (`n=2`) | - | < 550 |
-| Trigram (`n=3`) | - | - |
-| Neural Trigram (`n=3`) | - | < 230 |
+| Model                  | Validation Perplexity | Target |
+| ---------------------- | --------------------- | ------ |
+| Unigram                | - 996.5032            | -      |
+| Bigram (`n=2`)         | - 542.5534            | < 550  |
+| Trigram (`n=3`)        | - 3289.8822           | -      |
+| Neural Trigram (`n=3`) | - 219.5950            | < 230  |
 
 ## References
 

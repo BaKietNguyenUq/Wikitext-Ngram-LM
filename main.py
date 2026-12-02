@@ -98,6 +98,11 @@ def run_neural(train_text, validation_text, vocab, n=3):
 
 
 def main():
+    """
+    Main function to run the language modeling tasks based on command-line arguments.
+    Parses command-line arguments to determine which model to run (unigram, n-gram, or neural n-gram) 
+    and executes the corresponding function with the provided parameters.
+    """
     parser = argparse.ArgumentParser(description="Part 1: Language Modeling")
     parser.add_argument(
         "--model",
