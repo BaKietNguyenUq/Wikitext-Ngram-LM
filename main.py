@@ -1,4 +1,5 @@
 import argparse
+import os
 import torch
 
 from data import load_data
@@ -32,82 +33,83 @@ def run_unigram(train_text, validation_text, vocab):
     check_validity(unigram_demonstration_model, validation_text, vocab)
     print(generate_text(unigram_demonstration_model, vocab))
     save_truncated_distribution(
-        unigram_demonstration_model, vocab, "unigram_predictions.npy"
+        unigram_demonstration_model,
+        vocab,
+        os.path.join("outputs", "unigram_predictions.npy"),
     )
 
 
-def run_ngram(train_text, validation_text, vocab):
-    """
-    Run the n-gram model on the training and validation data.
-    
+def run_ngram(train_text, validation_text, vocab, n=2):
+    """Run the n-gram model on the training and validation data.
+
     Args:
         train_text (list): A list of string tokens from the training set.
         validation_text (list): A list of string tokens from the validation set.
         vocab (Vocab): A Vocab object containing the vocabulary and token counts.
-        
+        n (int): N-gram order (e.g., 1=unigram, 2=bigram, 3=trigram).
+
     Returns:
         None
     """
-    unigram_model = NGramModel(train_text, vocab, 1)
-    check_validity(unigram_model, validation_text, vocab)
+    model_name = {1: "unigram", 2: "bigram", 3: "trigram"}.get(n, f"{n}-gram")
+    model = NGramModel(train_text, vocab, n=n)
+    check_validity(model, validation_text, vocab)
     print(
-        "unigram validation perplexity:",
-        unigram_model.perplexity(validation_text),
+        f"{model_name} validation perplexity:",
+        model.perplexity(validation_text),
     )
 
-    bigram_model = NGramModel(train_text, vocab, n=2)
-    check_validity(bigram_model, validation_text, vocab)
-    print(
-        "bigram validation perplexity:",
-        bigram_model.perplexity(validation_text),
+    save_truncated_distribution(
+        model, vocab, os.path.join("outputs", f"{model_name}_predictions.npy")
     )
+    print(generate_text(model, vocab))
 
-    trigram_model = NGramModel(train_text, vocab, n=3)
-    check_validity(trigram_model, validation_text, vocab)
-    print(
-        "trigram validation perplexity:",
-        trigram_model.perplexity(validation_text),
-    )
-
-    save_truncated_distribution(bigram_model, vocab, "bigram_predictions.npy")
-    print(generate_text(bigram_model, vocab))
-
-    del bigram_model
-    del trigram_model
+    del model
 
 
-def run_neural(train_text, validation_text, vocab):
+def run_neural(train_text, validation_text, vocab, n=3):
     """Run the neural n-gram model on the training and validation data.
-    
+
     Args:
         train_text (list): A list of string tokens from the training set.
         validation_text (list): A list of string tokens from the validation set.
         vocab (Vocab): A Vocab object containing the vocabulary and token counts.
-        
+        n (int): N-gram order (must be >= 2; default 3 for trigram).
+
     Returns:
         None
     """
     assert torch.cuda.is_available(), "no GPU found"
-    neural_trigram_model = NeuralNGramModel(3, train_text, vocab)
-    check_validity(neural_trigram_model, validation_text, vocab)
-    neural_trigram_model.train()
+    model_name = {2: "bigram", 3: "trigram"}.get(n, f"{n}-gram")
+    neural_model = NeuralNGramModel(n, train_text, vocab)
+    check_validity(neural_model, validation_text, vocab)
+    neural_model.train(validation_text=validation_text)
     print(
-        "neural trigram validation perplexity:",
-        neural_trigram_model.perplexity(validation_text),
+        f"neural {model_name} validation perplexity:",
+        neural_model.perplexity(validation_text),
     )
     save_truncated_distribution(
-        neural_trigram_model, vocab, "neural_trigram_predictions.npy", short=False
+        neural_model,
+        vocab,
+        os.path.join("outputs", f"neural_{model_name}_predictions.npy"),
+        short=False,
     )
-    del neural_trigram_model
+    del neural_model
 
 
 def main():
     parser = argparse.ArgumentParser(description="Part 1: Language Modeling")
     parser.add_argument(
         "--model",
-        choices=["unigram", "ngram", "neural", "all"],
+        choices=["unigram", "ngram", "neural"],
         default="unigram",
         help="Which model section to run",
+    )
+    parser.add_argument(
+        "--n",
+        type=int,
+        default=None,
+        help="N-gram order (e.g., 1=unigram, 2=bigram, 3=trigram). Defaults to 2 for ngram and 3 for neural.",
     )
     parser.add_argument(
         "--download-eval",
@@ -123,12 +125,14 @@ def main():
     print(f"Vocabulary size: {len(vocab)}")
     print(f"First 30 validation tokens: {validation_text[:30]}")
 
-    if args.model in ("unigram", "all"):
+    if args.model == "unigram":
         run_unigram(train_text, validation_text, vocab)
-    if args.model in ("ngram", "all"):
-        run_ngram(train_text, validation_text, vocab)
-    if args.model in ("neural", "all"):
-        run_neural(train_text, validation_text, vocab)
+    elif args.model == "ngram":
+        n = args.n if args.n is not None else 2
+        run_ngram(train_text, validation_text, vocab, n=n)
+    elif args.model == "neural":
+        n = args.n if args.n is not None else 3
+        run_neural(train_text, validation_text, vocab, n=n)
 
 
 if __name__ == "__main__":

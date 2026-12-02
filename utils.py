@@ -14,7 +14,7 @@ EVAL_URLS = [
 ]
 
 
-def download_eval_files(output_dir="."):
+def download_eval_files(output_dir="eval_data"):
     """Download evaluation prefix and vocab files if they do not exist locally.
     
     Args:
@@ -95,7 +95,7 @@ def generate_text(model, vocab, n=20, prefix=("<eos>", "<eos>")):
     return " ".join(prefix)
 
 
-def save_truncated_distribution(model, vocab, filename, short=True, eval_dir="."):
+def save_truncated_distribution(model, vocab, filename, short=True, eval_dir="eval_data"):
     """Generate a file of truncated distributions.
 
     Probability distributions over the full vocabulary are large,
@@ -141,5 +141,8 @@ def save_truncated_distribution(model, vocab, filename, short=True, eval_dir="."
             all_selected_probabilities.append(selected_probs)
 
     all_selected_probabilities = np.stack(all_selected_probabilities)
+    out_dir = os.path.dirname(filename)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
     np.save(filename, all_selected_probabilities)
     print("saved", filename)

@@ -8,12 +8,14 @@ venv/
 
 # Dataset & downloaded eval files
 wikitext/
+eval_data/
 eval_prefixes.txt
 eval_output_vocab.txt
 eval_prefixes_short.txt
 eval_output_vocab_short.txt
 
 # Model outputs & checkpoints
+outputs/
 *.npy
 *.pt
 *.pth

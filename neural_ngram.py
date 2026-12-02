@@ -8,7 +8,13 @@ from data import ids
 
 
 class NeuralNgramDataset(torch.utils.data.Dataset):
-    """PyTorch Dataset that yields (n - 1) context token IDs and the target token ID."""
+    """PyTorch Dataset that yields (n - 1) context token IDs and the target token ID.
+    
+    Args:
+        text_token_ids (list[int]): List of token IDs representing the text.
+        n (int): The order of the n-gram model (must be >= 2).
+        vocab (Vocab): Vocabulary object containing the mapping of words to indices.
+    """
 
     def __init__(self, text_token_ids, n, vocab):
         self.text_token_ids = text_token_ids
@@ -16,9 +22,26 @@ class NeuralNgramDataset(torch.utils.data.Dataset):
         self.vocab = vocab
 
     def __len__(self):
+        """
+        Return the number of samples in the dataset.
+        
+        Returns:
+            int: The number of samples in the dataset.
+        """
         return len(self.text_token_ids)
 
     def __getitem__(self, i):
+        """
+        Return the (n - 1) context token IDs and the target token ID for the i-th sample.
+        
+        Args:
+            i (int): Index of the sample to retrieve.
+            
+        Returns:
+            tuple: A tuple containing:
+                - x (torch.Tensor): Tensor of shape (n - 1,) containing context token IDs.
+                - y (torch.Tensor): Tensor of shape (1,) containing the target token ID
+        """
         if i < self.n - 1:
             # Left-pad with <eos> when fewer than (n - 1) prior tokens exist.
             prev_token_ids = [self.vocab.stoi["<eos>"]] * (
@@ -96,22 +119,30 @@ class NeuralNGramModel:
         self.vocab = vocab
         self.network = NeuralNGramNetwork(n, len(vocab)).cuda()
 
-    def train(self, epochs=10, batch_size=128, lr=1e-3):
+    def train(self, epochs=10, batch_size=128, lr=1e-3, validation_text=None):
         """Train the neural n-gram network using Adam and negative log-likelihood loss.
 
         Args:
             epochs (int): Number of passes over the training set.
             batch_size (int): Mini-batch size for DataLoader.
-            lr (float): Learning rate for Adam optimizer.
+            lr (float): Initial learning rate for Adam optimizer.
+            validation_text (list[str], optional): Validation tokens for per-epoch
+                perplexity tracking and best-checkpoint selection.
         """
         dataset = NeuralNgramDataset(ids(self.train_text, self.vocab), self.n, self.vocab)
         train_loader = torch.utils.data.DataLoader(
             dataset, batch_size=batch_size, shuffle=True
         )
         optimizer = torch.optim.Adam(self.network.parameters(), lr=lr)
+        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=epochs, eta_min=1e-4
+        )
 
-        self.network.train()
+        best_val_ppl = float("inf")
+        best_state_dict = None
+
         for epoch in range(epochs):
+            self.network.train()
             total_loss = 0.0
             progress = tqdm.tqdm(train_loader, desc=f"Epoch {epoch + 1}/{epochs}")
             for x, y in progress:
@@ -128,8 +159,33 @@ class NeuralNGramModel:
                 total_loss += loss.item() * x.size(0)
                 progress.set_postfix(loss=f"{loss.item():.4f}")
 
+            scheduler.step()
             avg_loss = total_loss / len(dataset)
-            print(f"Epoch {epoch + 1}/{epochs} - avg NLL: {avg_loss:.4f}")
+            current_lr = scheduler.get_last_lr()[0]
+
+            if validation_text is not None:
+                val_ppl = self.perplexity(validation_text)
+                print(
+                    f"Epoch {epoch + 1}/{epochs} - avg NLL: {avg_loss:.4f} - "
+                    f"val ppl: {val_ppl:.2f} - lr: {current_lr:.6f}"
+                )
+                if val_ppl < best_val_ppl:
+                    best_val_ppl = val_ppl
+                    best_state_dict = {
+                        k: v.detach().cpu().clone()
+                        for k, v in self.network.state_dict().items()
+                    }
+            else:
+                print(
+                    f"Epoch {epoch + 1}/{epochs} - avg NLL: {avg_loss:.4f} - "
+                    f"lr: {current_lr:.6f}"
+                )
+
+        if best_state_dict is not None:
+            self.network.load_state_dict(
+                {k: v.cuda() for k, v in best_state_dict.items()}
+            )
+            print(f"Restored best checkpoint with val ppl: {best_val_ppl:.2f}")
 
     def next_word_probabilities(self, text_prefix):
         """Return a probability distribution over the vocabulary for the next word.
