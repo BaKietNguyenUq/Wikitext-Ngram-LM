@@ -73,10 +73,10 @@ python3 main.py --model neural --n 3
 
 | Model                  | Validation Perplexity | Target |
 | ---------------------- | --------------------- | ------ |
-| Unigram                | - 996.5032            | -      |
-| Bigram (`n=2`)         | - 542.5534            | < 550  |
-| Trigram (`n=3`)        | - 3289.8822           | -      |
-| Neural Trigram (`n=3`) | - 219.5950            | < 230  |
+| Unigram                | 996.5032              | -      |
+| Bigram (`n=2`)         | 542.5534              | < 550  |
+| Trigram (`n=3`)        | 3289.8822             | -      |
+| Neural Trigram (`n=3`) | 219.5950              | < 230  |
 
 ## References
 
