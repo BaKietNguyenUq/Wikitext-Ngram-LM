@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Dataset & downloaded eval files
+wikitext/
+eval_prefixes.txt
+eval_output_vocab.txt
+eval_prefixes_short.txt
+eval_output_vocab_short.txt
+
+# Model outputs & checkpoints
+*.npy
+*.pt
+*.pth
